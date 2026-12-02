@@ -1,4 +1,5 @@
 import argparse
+import math
 from pathlib import Path
 
 import joblib
@@ -67,9 +68,23 @@ def choose_bag(
     return brand, subcategory, title, estimated_price
 
 
+def enter_seller_price() -> float:
+    while True:
+        answer = input("판매자 등록가 (USD): ").strip()
+        try:
+            price = float(answer.replace(",", "").removeprefix("$"))
+        except ValueError:
+            price = math.nan
+
+        if math.isfinite(price) and price > 0:
+            return price
+
+        print("0보다 큰 유효한 금액을 입력해주세요. (예: 1250.00)")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="중고 명품 가방 예상 매물가 확인"
+        description="중고 명품 가방 예상 매물가 조회 및 비교"
     )
     parser.add_argument(
         "--model",
@@ -95,6 +110,7 @@ def main() -> None:
         [
             "가방 예상 매물가 조회",
             "두 가방 예상 매물가 비교",
+            "판매자 등록가와 예상 매물가 비교",
         ],
     )
     if feature is None:
@@ -110,6 +126,30 @@ def main() -> None:
             f"\n예상 매물가 ({first_brand} / {first_subcategory} / "
             f"{first_title}): ${first_price:,.2f} USD"
         )
+        return
+
+    if feature == "판매자 등록가와 예상 매물가 비교":
+        seller_price = enter_seller_price()
+        print(f"\n상품: {first_brand} / {first_subcategory} / {first_title}")
+        print(f"예상 매물가: ${first_price:,.2f} USD")
+        print(f"판매자 등록가: ${seller_price:,.2f} USD")
+
+        expected_cents = round(first_price, 2)
+        seller_cents = round(seller_price, 2)
+        difference = abs(seller_cents - expected_cents)
+        percentage = difference / expected_cents * 100
+        if seller_cents > expected_cents:
+            print(
+                f"판매자 가격이 예상가보다 ${difference:,.2f} USD "
+                f"({percentage:.2f}%) 높습니다."
+            )
+        elif seller_cents < expected_cents:
+            print(
+                f"판매자 가격이 예상가보다 ${difference:,.2f} USD "
+                f"({percentage:.2f}%) 낮습니다."
+            )
+        else:
+            print("판매자 가격과 예상 매물가가 같습니다.")
         return
 
     second_bag = choose_bag(options, model, features, 2)
