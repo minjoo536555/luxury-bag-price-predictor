@@ -1,0 +1,112 @@
+import argparse
+from pathlib import Path
+
+import joblib
+import pandas as pd
+from sklearn.compose import TransformedTargetRegressor
+from sklearn.pipeline import Pipeline
+
+
+DEFAULT_MODEL_PATH = Path("models/bag_price_model.joblib")
+
+
+def choose_from_menu(label: str, choices: list[str]) -> str | None:
+    print(f"\n{label}을(를) 선택하세요.")
+    for number, choice in enumerate(choices, start=1):
+        print(f"  {number}. {choice}")
+    print("  0. 종료")
+
+    while True:
+        answer = input("번호 입력: ").strip()
+
+        if answer == "0":
+            return None
+
+        try:
+            index = int(answer)
+        except ValueError:
+            index = 0
+
+        if 1 <= index <= len(choices):
+            return choices[index - 1]
+
+        print(f"1부터 {len(choices)} 사이의 번호를 입력해주세요.")
+
+
+def choose_bag(
+    options: list[dict[str, str]],
+    model: Pipeline | TransformedTargetRegressor,
+    features: list[str],
+    bag_number: int,
+) -> tuple[str, str, str, float] | None:
+    brands = sorted({item["brand"] for item in options})
+    brand = choose_from_menu(f"{bag_number}번째 가방 브랜드", brands)
+    if brand is None:
+        return None
+
+    brand_options = [item for item in options if item["brand"] == brand]
+    subcategories = sorted({item["subcategory"] for item in brand_options})
+    subcategory = choose_from_menu(f"{bag_number}번째 가방 종류", subcategories)
+    if subcategory is None:
+        return None
+
+    matching_options = [
+        item for item in brand_options
+        if item["subcategory"] == subcategory
+    ]
+    titles = sorted({item["title"] for item in matching_options})
+    title = choose_from_menu(f"{bag_number}번째 상품명", titles)
+    if title is None:
+        return None
+
+    input_data = pd.DataFrame(
+        [{"brand": brand, "subcategory": subcategory, "title": title}],
+        columns=features,
+    )
+    estimated_price = float(model.predict(input_data)[0])
+    return brand, subcategory, title, estimated_price
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        description="중고 명품 가방 예상 매물가 확인"
+    )
+    parser.add_argument(
+        "--model",
+        type=Path,
+        default=DEFAULT_MODEL_PATH,
+        help="학습된 joblib 파일 경로",
+    )
+    args = parser.parse_args()
+
+    if not args.model.exists():
+        raise SystemExit(
+            f"모델 파일을 찾을 수 없습니다: {args.model}\n"
+            "먼저 python train.py를 실행해주세요."
+        )
+
+    artifact = joblib.load(args.model)
+    model = artifact["model"]
+    features = artifact["features"]
+    options = artifact["options"]
+
+    feature = choose_from_menu(
+        "기능",
+        ["가방 예상 매물가 조회"],
+    )
+    if feature is None:
+        return
+
+    first_bag = choose_bag(options, model, features, 1)
+    if first_bag is None:
+        return
+
+    first_brand, first_subcategory, first_title, first_price = first_bag
+    print(
+        f"\n예상 매물가 ({first_brand} / {first_subcategory} / "
+        f"{first_title}): ${first_price:,.2f} USD"
+    )
+
+
+if __name__ == "__main__":
+    main()
