@@ -92,7 +92,10 @@ def main() -> None:
 
     feature = choose_from_menu(
         "기능",
-        ["가방 예상 매물가 조회"],
+        [
+            "가방 예상 매물가 조회",
+            "두 가방 예상 매물가 비교",
+        ],
     )
     if feature is None:
         return
@@ -102,10 +105,35 @@ def main() -> None:
         return
 
     first_brand, first_subcategory, first_title, first_price = first_bag
+    if feature == "가방 예상 매물가 조회":
+        print(
+            f"\n예상 매물가 ({first_brand} / {first_subcategory} / "
+            f"{first_title}): ${first_price:,.2f} USD"
+        )
+        return
+
+    second_bag = choose_bag(options, model, features, 2)
+    if second_bag is None:
+        return
+
+    second_brand, second_subcategory, second_title, second_price = second_bag
+    print("\n가방별 예상 매물가:")
     print(
-        f"\n예상 매물가 ({first_brand} / {first_subcategory} / "
-        f"{first_title}): ${first_price:,.2f} USD"
+        f"  1. {first_brand} / {first_subcategory} / {first_title}: "
+        f"${first_price:,.2f} USD"
     )
+    print(
+        f"  2. {second_brand} / {second_subcategory} / {second_title}: "
+        f"${second_price:,.2f} USD"
+    )
+
+    difference = abs(first_price - second_price)
+    if first_price > second_price:
+        print(f"\n첫 번째 가방이 ${difference:,.2f} USD 더 비쌉니다.")
+    elif second_price > first_price:
+        print(f"\n두 번째 가방이 ${difference:,.2f} USD 더 비쌉니다.")
+    else:
+        print("\n두 가방의 예상 매물가는 같습니다.")
 
 
 if __name__ == "__main__":
